@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Journey of India Quiz</title>
+    <!-- Load Tailwind CSS --><script src="https://cdn.tailwindcss.com"></script>
+    <!-- Load Inter font --><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --map-progress: 0%;
+        }
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f7f3e8; /* Light cultural background */
+        }
+        /* Custom map styling for the "undivided to modern" effect */
+        .map-container {
+            position: relative;
+            /* No longer a simple background color, image will take over */
+            border: 2px solid #5a5a5a;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+            background-color: #e0f2f1; /* Fallback background */
+        }
+
+        .map-image {
+            width: 100%;
+            height: 100%;
+            background-image: url('https://upload.wikimedia.org/wikipedia/commons/e/e1/India_political_map.svg'); /* Using a political map for clarity */
+            background-size: cover; /* Cover the container, maintaining aspect ratio */
+            background-position: center; /* Center the image */
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 1; /* Ensure markers and overlay are on top */
+        }
+
+        /* A visual effect representing the evolving, present-day boundary */
+        /* This overlay will "fill up" the map progressively */
+        .map-overlay-progress {
+            position: absolute;
+            bottom: 0; /* Start filling from the bottom */
+            left: 0;
+            width: 100%;
+            height: var(--map-progress); /* Control height with CSS variable */
+            background: linear-gradient(to top, #059669 0%, #34d399 100%); /* Modern India gradient */
+            transition: height 1.5s ease-out; /* Transition height instead of clip-path */
+            opacity: 0.7;
+            z-index: 2; /* Above the map image, below markers */
+            mix-blend-mode: multiply; /* Helps the color blend with the map lines */
+        }
+
+
+        /* Quiz Marker Styling */
+        .map-marker {
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            background-color: #ff5722; /* Vibrant accent color */
+            border-radius: 50%;
+            cursor: pointer;
+            box-shadow: 0 0 0 5px rgba(255, 87, 34, 0.3);
+            transition: transform 0.2s, box-shadow 0.2s;
+            transform: translate(-50%, -50%);
+            z-index: 3; /* Above everything else */
+        }
+        .map-marker:hover {
+            transform: translate(-50%, -50%) scale(1.2);
+            box-shadow: 0 0 0 8px rgba(255, 87, 34, 0.5);
+        }
+        .map-marker.active {
+            animation: pulse 1.5s infinite;
+        }
+
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(255, 87, 34, 0.6); }
+            70% { box-shadow: 0 0 0 10px rgba(255, 87, 34, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(255, 87, 34, 0); }
+        }
+
+        /* Custom button styling */
+        .option-button {
+            transition: all 0.2s ease;
+        }
+        .option-button:hover {
+            background-color: #d1fae5;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+    </style>
+</head>
+<body class="min-h-screen p-4 md:p-8 flex items-center justify-center">
+
+    <div id="app" class="w-full max-w-6xl bg-white rounded-xl shadow-2xl p-6 md:p-10 flex flex-col lg:flex-row gap-8">
+
+        <!-- Map & Status Panel (Left/Top) --><div class="lg:w-1/2 flex flex-col gap-4">
+            <h1 class="text-3xl font-extrabold text-gray-800 text-center">The Journey of India Quiz</h1>
+            <div id="game-status" class="flex justify-between items-center text-lg font-semibold bg-indigo-50 p-3 rounded-lg shadow-inner">
+                <span class="text-indigo-700">Score: <span id="score-display">0</span></span>
+                <span class="text-indigo-700">Location: <span id="location-display">Start</span></span>
+            </div>
+
+            <div class="map-container aspect-[3/4] w-full relative">
+                <!-- Actual map image --><div class="map-image"></div>
+                <!-- Overlay for progress (fills from bottom) --><div class="map-overlay-progress" id="map-overlay-progress"></div>
+
+                <!-- Dynamic Markers will be added here --><div id="map-markers" class="absolute inset-0 z-30"></div>
+
+            </div>
+            <p class="text-sm text-center text-gray-500 mt-2">
+                Solve quizzes to see the map evolve from Undivided to Modern India!
+            </p>
+        </div>
+
+        <!-- Quiz Panel (Right/Bottom) --><div id="quiz-panel" class="lg:w-1/2 p-4 md:p-6 bg-gray-50 rounded-lg shadow-inner flex flex-col justify-between min-h-[400px]">
+            <!-- Content will be rendered here --><div id="quiz-content" class="space-y-6">
+                <h2 class="text-2xl font-bold text-center text-gray-700 mb-4">Welcome to the Journey!</h2>
+                <p class="text-gray-600 text-center">
+                    Test your knowledge across history, culture, and traditions of the Indian subcontinent. Your journey begins with the ancient past.
+                </p>
+            </div>
+            <button id="start-button" onclick="startGame()" class="mt-8 w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 px-4 rounded-xl shadow-lg transition duration-300 transform hover:scale-[1.01]">
+                Start Your Journey
+            </button>
+            <div id="loading-indicator" class="hidden text-center mt-8 p-4 text-indigo-600 font-semibold">
+                <div class="animate-spin inline-block w-8 h-8 border-4 border-indigo-500 border-t-transparent rounded-full mr-2"></div>
+                Generating Quiz Question...
+            </div>
+        </div>
+    </div>
+
+    <!-- Message Modal (for alerts/game over) --><div id="message-modal" class="hidden fixed inset-0 bg-gray-900 bg-opacity-75 flex items-center justify-center p-4 z-50" onclick="hideMessage()">
+        <div class="bg-white p-8 rounded-xl shadow-2xl max-w-sm w-full text-center" onclick="event.stopPropagation()">
+            <h3 id="modal-title" class="text-2xl font-bold mb-4 text-gray-800"></h3>
+            <p id="modal-message" class="text-gray-600 mb-6"></p>
+            <button onclick="hideMessage()" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2 px-6 rounded-lg transition duration-300">
+                Close
+            </button>
+        </div>
+    </div>
+
+
+    <script type="module">
+        // NO FIREBASE IMPORTS: Using standard browser localStorage instead.
+
+        // Global API Variables
+        const API_KEY = "AIzaSyAVgn1a4ymgo9jm1bgIA4H0ab8jCF7eeyY"; // User provided API Key
+        const GEMINI_API_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent";
+        
+        // Key for localStorage
+        const STORAGE_KEY = 'journey-quiz-progress'; 
+
+        // Game State Variables
+        const STATE = {
+            SCORE: 0,
+            QUIZ_INDEX: 0,
+            CURRENT_QUIZ: null,
+        };
+
+        const QUIZ_LOCATIONS = [
+            // Coordinates adjusted for a typical map image of India
+            { name: "Mohenjo-daro", topic: "Indian History (Indus Valley Civilization)", coords: { x: 23, y: 25 } }, // Northwest
+            { name: "Pataliputra", topic: "Indian History (Mauryan Empire)", coords: { x: 70, y: 35 } }, // North-Central
+            { name: "Varanasi", topic: "Spiritual India/Culture", coords: { x: 75, y: 40 } }, // East-Central
+            { name: "Thanjavur", topic: "Traditional Indian Dance/Music", coords: { x: 78, y: 88 } }, // Deep South
+            { name: "Kashmir Valley", topic: "Traditional Indian Culture (Saffron)", coords: { x: 45, y: 8 } }, // Far North
+            { name: "Konark", topic: "Traditional Indian Architecture", coords: { x: 88, y: 55 } }, // East Coast
+            { name: "Sanchi", topic: "Spiritual India (Buddhism)", coords: { x: 50, y: 48 } }, // Central India
+            { name: "Agra", topic: "Indian History (Mughal Empire)", coords: { x: 55, y: 30 } }, // North
+            { name: "Goa", topic: "Indian Spices/Trade", coords: { x: 35, y: 70 } }, // West Coast
+            { name: "Delhi", topic: "Present Day India", coords: { x: 53, y: 22 } }, // North
+        ];
+
+        // --- DOM Elements ---
+        const startButton = document.getElementById('start-button');
+        const quizPanel = document.getElementById('quiz-panel');
+        const quizContent = document.getElementById('quiz-content');
+        const loadingIndicator = document.getElementById('loading-indicator');
+        const scoreDisplay = document.getElementById('score-display');
+        const locationDisplay = document.getElementById('location-display');
+        const mapMarkersContainer = document.getElementById('map-markers');
+        const mapOverlayProgress = document.getElementById('map-overlay-progress'); // Updated ID
+        const modal = document.getElementById('message-modal');
+        const modalTitle = document.getElementById('modal-title');
+        const modalMessage = document.getElementById('modal-message');
+
+        // --- Utility Functions ---
+
+        /**
+         * Retries the fetch operation with exponential backoff.
+         * @param {string} url The URL to fetch.
+         * @param {object} options The options for the fetch call.
+         * @param {number} retries The number of retries remaining.
+         */
+        async function fetchWithBackoff(url, options, retries = 3) {
+            for (let i = 0; i < retries; i++) {
+                try {
+                    const response = await fetch(url, options);
+                    if (response.ok) {
+                        return response;
+                    }
+                    if (response.status === 429) {
+                        const delay = Math.pow(2, i) * 1000 + Math.random() * 1000;
+                        await new Promise(resolve => setTimeout(resolve, delay));
+                        continue;
+                    } else {
+                        throw new Error(`API returned status code ${response.status}`);
+                    }
+                } catch (error) {
+                    if (i === retries - 1) throw error;
+                    const delay = Math.pow(2, i) * 1000 + Math.random() * 1000;
+                    await new Promise(resolve => setTimeout(resolve, delay));
+                }
+            }
+            throw new Error("Maximum retries reached for API call.");
+        }
+
+        /** Expose showMessage to window for consistency (optional, as it's mostly internal) */
+        window.showMessage = function(title, message, isGameOver = false) {
+            modalTitle.textContent = title;
+            modalMessage.textContent = message;
+            if (isGameOver) {
+                modal.querySelector('button').textContent = "Play Again";
+                // resetGame is defined internally but called inside this module's closure
+                modal.querySelector('button').onclick = () => { window.hideMessage(); resetGame(); };
+            } else {
+                modal.querySelector('button').textContent = "Continue";
+                modal.querySelector('button').onclick = window.hideMessage;
+            }
+            modal.classList.remove('hidden');
+        }
+
+        /** Expose hideMessage to window for HTML onclick usage */
+        window.hideMessage = function() {
+            modal.classList.add('hidden');
+        }
+
+        function updateDisplay() {
+            scoreDisplay.textContent = STATE.SCORE;
+            const currentLocation = QUIZ_LOCATIONS[STATE.QUIZ_INDEX];
+            locationDisplay.textContent = currentLocation ? currentLocation.name : "Finished";
+
+            // Update map progression visual
+            const progress = (STATE.QUIZ_INDEX / QUIZ_LOCATIONS.length) * 100;
+            // Now controlling height for the overlay to fill from bottom
+            document.documentElement.style.setProperty('--map-progress', `${Math.min(100, progress)}%`);
+
+            // Update map markers
+            renderMapMarkers();
+        }
+
+        function renderMapMarkers() {
+            mapMarkersContainer.innerHTML = '';
+            QUIZ_LOCATIONS.forEach((location, index) => {
+                const marker = document.createElement('div');
+                marker.className = `map-marker`;
+                marker.style.left = `${location.coords.x}%`;
+                marker.style.top = `${location.coords.y}%`;
+
+                if (index === STATE.QUIZ_INDEX) {
+                    marker.classList.add('active');
+                    marker.setAttribute('title', `Next Quiz: ${location.name}`);
+                } else if (index < STATE.QUIZ_INDEX) {
+                    // Completed locations
+                    marker.style.backgroundColor = '#10b981'; // Green for complete
+                    marker.style.boxShadow = '0 0 0 5px rgba(16, 185, 129, 0.3)';
+                    marker.setAttribute('title', `${location.name} (Completed)`);
+                } else {
+                    // Future locations
+                    marker.style.backgroundColor = '#6b7280'; // Gray for locked
+                    marker.style.boxShadow = '0 0 0 5px rgba(107, 114, 128, 0.3)';
+                    marker.setAttribute('title', `${location.name} (Locked)`);
+                }
+
+                mapMarkersContainer.appendChild(marker);
+            });
+        }
+
+        // --- Local Storage Functions (Replacing Firestore) ---
+
+        /** Initializes the game and loads progress from localStorage. */
+        async function initializeGame() {
+            console.log("Game initialization started.");
+            await loadProgress();
+        }
+
+        /** Saves the current game state to localStorage. */
+        function saveProgress() {
+            const progressData = {
+                score: STATE.SCORE,
+                quizIndex: STATE.QUIZ_INDEX,
+            };
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(progressData));
+                console.log("Progress saved successfully to localStorage.");
+            } catch (error) {
+                console.error("Error saving progress to localStorage:", error);
+            }
+        }
+
+        /** Loads the game state from localStorage. */
+        async function loadProgress() {
+            try {
+                const storedData = localStorage.getItem(STORAGE_KEY);
+                if (storedData) {
+                    const data = JSON.parse(storedData);
+                    STATE.SCORE = data.score || 0;
+                    STATE.QUIZ_INDEX = data.quizIndex || 0;
+                    console.log("Progress loaded from localStorage:", data);
+                } else {
+                    console.log("No existing progress found. Starting new game.");
+                }
+                updateDisplay();
+                if (STATE.QUIZ_INDEX > 0 && STATE.QUIZ_INDEX < QUIZ_LOCATIONS.length) {
+                     // If game has started but not finished, render the next quiz location
+                    renderQuiz(false);
+                }
+            } catch (error) {
+                console.error("Error loading progress from localStorage:", error);
+            }
+        }
+
+        // --- Game Logic ---
+
+        /** Expose startGame to window for HTML onclick usage */
+        window.startGame = function() {
+            startButton.classList.add('hidden');
+            STATE.QUIZ_INDEX = 0;
+            STATE.SCORE = 0;
+            updateDisplay();
+            window.advanceGame();
+        };
+
+        function resetGame() {
+            STATE.QUIZ_INDEX = 0;
+            STATE.SCORE = 0;
+            STATE.CURRENT_QUIZ = null;
+            saveProgress();
+            updateDisplay();
+
+            quizContent.innerHTML = `
+                <h2 class="text-2xl font-bold text-center text-gray-700 mb-4">Journey Reset!</h2>
+                <p class="text-gray-600 text-center">Your knowledge journey is about to begin anew.</p>
+            `;
+            startButton.classList.remove('hidden');
+        }
+
+        /** Expose advanceGame to window for HTML onclick usage */
+        window.advanceGame = function() {
+            if (STATE.QUIZ_INDEX >= QUIZ_LOCATIONS.length) {
+                gameOver();
+                return;
+            }
+            renderQuiz();
+            saveProgress();
+            updateDisplay();
+        }
+
+        function gameOver() {
+            const finalScore = STATE.SCORE;
+            const maxScore = QUIZ_LOCATIONS.length;
+            const message = finalScore === maxScore
+                ? `Incredible! You scored ${finalScore}/${maxScore} and unlocked the final map of Modern India!`
+                : `Game Over! You scored ${finalScore}/${maxScore}. Study up and try again!`;
+
+            window.showMessage("Journey Complete!", message, true);
+        }
+
+        /** Calls the Gemini API to get a new quiz question. */
+        async function fetchQuizQuestion() {
+            const currentLoc = QUIZ_LOCATIONS[STATE.QUIZ_INDEX];
+            if (!currentLoc) return null;
+
+            const systemPrompt = `You are an expert quiz master specializing in Indian history, culture, and geography. Generate one challenging, unique multiple-choice question (MCQ) about ${currentLoc.topic}. The question should be suitable for a general knowledge game.`;
+            const userQuery = `Generate an MCQ about ${currentLoc.topic} and the location ${currentLoc.name}. The question should have a single correct option.`;
+
+            const payload = {
+                contents: [{ parts: [{ text: userQuery }] }],
+                systemInstruction: { parts: [{ text: systemPrompt }] },
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    responseSchema: {
+                        type: "OBJECT",
+                        properties: {
+                            "question": { "type": "STRING" },
+                            "options": {
+                                "type": "ARRAY",
+                                "items": { "type": "STRING" },
+                                "description": "Four unique answer choices for the question."
+                            },
+                            "answer": { "type": "STRING", "description": "The letter (A, B, C, or D) corresponding to the correct option." }
+                        }
+                    }
+                }
+            };
+
+            loadingIndicator.classList.remove('hidden');
+            let quiz = null;
+
+            try {
+                const response = await fetchWithBackoff(`${GEMINI_API_URL}?key=${API_KEY}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                const result = await response.json();
+                const jsonText = result.candidates?.[0]?.content?.parts?.[0]?.text;
+
+                if (jsonText) {
+                    quiz = JSON.parse(jsonText);
+                    if (quiz.options.length !== 4) throw new Error("API returned incorrect number of options.");
+                } else {
+                    throw new Error("API response was empty or malformed.");
+                }
+
+            } catch (error) {
+                console.error("Gemini API Error:", error);
+                window.showMessage("API Error", "Could not generate a new quiz question. Please check the console for details or try again.");
+                // Provide a fallback question to prevent the game from stopping
+                quiz = {
+                    question: `What is the capital of India? (Fallback Question for ${currentLoc.name})`,
+                    options: ["Mumbai", "New Delhi", "Kolkata", "Chennai"],
+                    answer: "B"
+                };
+            } finally {
+                loadingIndicator.classList.add('hidden');
+            }
+            return quiz;
+        }
+
+        /** Renders the quiz interface. */
+        async function renderQuiz(fetchNew = true) {
+            const currentLoc = QUIZ_LOCATIONS[STATE.QUIZ_INDEX];
+            if (!currentLoc) return;
+
+            if (fetchNew || !STATE.CURRENT_QUIZ) {
+                STATE.CURRENT_QUIZ = await fetchQuizQuestion();
+            }
+
+            if (!STATE.CURRENT_QUIZ) {
+                quizContent.innerHTML = `<p class="text-center text-red-500">Failed to load quiz. Please try refreshing.</p>`;
+                return;
+            }
+
+            const quiz = STATE.CURRENT_QUIZ;
+            const optionsHtml = quiz.options.map((option, index) => {
+                const letter = String.fromCharCode(65 + index); // A, B, C, D
+                return `
+                    <button data-answer="${letter}" class="option-button w-full text-left bg-white p-4 rounded-xl border border-gray-200 text-gray-700 font-medium shadow-sm transition duration-150" onclick="handleAnswer(this, '${letter}')">
+                        <span class="font-extrabold text-indigo-500">${letter}:</span> ${option}
+                    </button>
+                `;
+            }).join('');
+
+            quizContent.innerHTML = `
+                <div class="space-y-4">
+                    <h3 class="text-xl font-bold text-center text-indigo-700">Location: ${currentLoc.name}</h3>
+                    <p class="text-sm text-center text-gray-500">Topic: ${currentLoc.topic}</p>
+                    <div class="bg-indigo-50 p-4 rounded-lg shadow-md">
+                        <p class="text-lg font-semibold text-gray-800">${quiz.question}</p>
+                    </div>
+                </div>
+                <div id="options-container" class="space-y-3 mt-6">
+                    ${optionsHtml}
+                </div>
+                <div id="feedback-area" class="mt-4 p-3 rounded-lg text-center hidden font-bold"></div>
+                <button id="next-button" class="hidden mt-6 w-full bg-green-600 hover:bg-green-700 text-white font-bold py-3 rounded-xl shadow-lg transition duration-300" onclick="advanceGame()">
+                    Next Location
+                </button>
+            `;
+            startButton.classList.add('hidden');
+        }
+
+        /** Expose handleAnswer to window for HTML onclick usage */
+        window.handleAnswer = function(button, selectedAnswer) {
+            const optionsContainer = document.getElementById('options-container');
+            const options = optionsContainer.querySelectorAll('.option-button');
+            const nextButton = document.getElementById('next-button');
+            const feedbackArea = document.getElementById('feedback-area');
+
+            // Disable all options after selection
+            options.forEach(btn => btn.disabled = true);
+
+            const correctAnswer = STATE.CURRENT_QUIZ.answer;
+
+            if (selectedAnswer === correctAnswer) {
+                STATE.SCORE++;
+                STATE.QUIZ_INDEX++;
+                feedbackArea.textContent = "Correct! Moving forward on your journey.";
+                feedbackArea.classList.remove('hidden', 'bg-red-100', 'text-red-700');
+                feedbackArea.classList.add('bg-green-100', 'text-green-700');
+                button.classList.add('bg-green-500', 'text-white', 'shadow-xl');
+            } else {
+                STATE.QUIZ_INDEX++;
+                feedbackArea.textContent = `Incorrect. The correct answer was ${correctAnswer}. The journey continues!`;
+                feedbackArea.classList.remove('hidden', 'bg-green-100', 'text-green-700');
+                feedbackArea.classList.add('bg-red-100', 'text-red-700');
+                button.classList.add('bg-red-500', 'text-white');
+
+                // Highlight the correct answer
+                options.forEach(btn => {
+                    if (btn.getAttribute('data-answer') === correctAnswer) {
+                        btn.classList.add('border-4', 'border-green-500');
+                    }
+                });
+            }
+
+            updateDisplay();
+            nextButton.classList.remove('hidden');
+        };
+
+
+        // --- Initialization ---
+        document.addEventListener('DOMContentLoaded', () => {
+            initializeGame();
+            // Start button is visible initially, loadProgress will trigger renderQuiz if needed.
+        });
+
+    </script>
+</body>
+</html>
